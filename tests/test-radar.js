@@ -28,6 +28,7 @@ const mock = (opts) => {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 } });
+  await ctx.addInitScript(() => localStorage.setItem("qalqan:session", JSON.stringify({ kind: "phone", value: "77015550199", name: "", since: Date.now() })));
   const p = await ctx.newPage();
   const errs = []; p.on("pageerror", e => errs.push(e.message));
   let fails = 0; const ok = (name, pass, info) => { if (!pass) fails++; console.log(`${pass ? "ok  " : "FAIL"} ${name}${info !== undefined ? " (" + info + ")" : ""}`); };

@@ -6,3 +6,4 @@ tests/blocked-page.png
 *.zip
 __pycache__/
 .DS_Store
+tests/profile.png

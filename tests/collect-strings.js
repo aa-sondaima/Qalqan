@@ -9,6 +9,18 @@ const lang = process.argv[2] || "kk";
 async function driveAll(p) {
   const click = async s => { const el = await p.$(s); if (el) await el.click().catch(() => {}); await p.waitForTimeout(60); };
   const go = async h => { await p.evaluate(h => { location.hash = h }, h); await p.waitForTimeout(80); };
+  // sign-in screen: every message it can show, then sign in for real
+  await click("#lgSend"); await collect(p);
+  await p.fill("#lgPhone", "123"); await click("#lgSend"); await collect(p);
+  await click('#lgSeg [data-k="email"]'); await p.fill("#lgEmail", "bad"); await click("#lgSend"); await collect(p);
+  await p.fill("#lgEmail", "test@mail.kz"); await click("#lgSend"); await collect(p);
+  await click("#lgBack"); await click('#lgSeg [data-k="phone"]');
+  await p.fill("#lgPhone", "+7 701 555 01 99"); await click("#lgSend"); await collect(p);
+  await p.fill("#lgCodeIn", "12"); await click("#lgVerify"); await collect(p);
+  await p.fill("#lgCodeIn", "000000"); await collect(p);
+  const code = await p.textContent("#lgCode");
+  await p.fill("#lgCodeIn", code); await p.waitForTimeout(150); await collect(p);
+  await go("profile"); await collect(p); await click("#pLogout"); await collect(p); await click("#pLogoutNo");
   await go("home"); await click("#quickBtn"); await p.evaluate(() => { document.querySelector("#rText").closest("details").open = true; });
   await p.fill("#rText", "Тест хабарлама +7 701 555 01 99 туралы"); await click("#rSend"); await click("#rSend");
   await go("check");

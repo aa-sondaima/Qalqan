@@ -12,6 +12,8 @@ let modelReport = null;
   const errs = [];
   p.on("pageerror", e => errs.push(e.message));
   p.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
+  // already signed in: tests/test-login.js covers the sign-in screen itself
+  await p.addInitScript(() => localStorage.setItem("qalqan:session", JSON.stringify({ kind: "phone", value: "77015550199", name: "", since: Date.now() })));
   await p.goto("file://" + path.join(root, "index.html"));
   await p.waitForTimeout(500);
 

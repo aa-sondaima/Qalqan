@@ -1,5 +1,5 @@
 // Offline support for the installed app: serve the cached shell, refresh it in the background.
-const CACHE = "qalqan-v2";
+const CACHE = "qalqan-v3";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", e => {
