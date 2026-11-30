@@ -1,0 +1,102 @@
+// Drives every screen and action of the app and collects each visible Cyrillic text segment and
+// attribute. Used to find strings that still need a Russian translation.
+// Usage: node tests/collect-strings.js [ru]   -> prints JSON array of untranslated segments
+const { chromium } = require("playwright");
+const path = require("path");
+const root = path.join(__dirname, "..");
+const lang = process.argv[2] || "kk";
+
+async function driveAll(p) {
+  const click = async s => { const el = await p.$(s); if (el) await el.click().catch(() => {}); await p.waitForTimeout(60); };
+  const go = async h => { await p.evaluate(h => { location.hash = h }, h); await p.waitForTimeout(80); };
+  await go("home"); await click("#quickBtn"); await p.evaluate(() => { document.querySelector("#rText").closest("details").open = true; });
+  await p.fill("#rText", "Тест хабарлама +7 701 555 01 99 туралы"); await click("#rSend"); await click("#rSend");
+  await go("check");
+  for (const k of ["phone", "link", "text", "apps"]) {
+    await click(`#checkSeg [data-k=${k}]`);
+    for (const b of await p.$$(`[data-pane=${k}] [data-fill]`)) { await b.click(); await click(`#${k === "phone" ? "phBtn" : "lnBtn"}`); }
+  }
+  await click("#checkSeg [data-k=phone]"); await click("#phBtn");
+  await click("#checkSeg [data-k=link]"); await click("#lnBtn");
+  await click("#checkSeg [data-k=text]"); await click("#txBtn");
+  await click("#checkSeg [data-k=apps]"); await click("#apBtn");
+  await p.selectOption("#apType", "bank"); await click("#apBtn");
+  // run every rule-bearing sample through the visible text checker
+  const samples = require(path.join(root, "tests", "cases.json"));
+  await click("#checkSeg [data-k=text]");
+  for (const c of samples.text) { await p.fill("#txIn", c.v); await click("#txBtn"); await collect(p); }
+  await click("#checkSeg [data-k=link]");
+  for (const c of samples.url) { await p.fill("#lnIn", c.v); await click("#lnBtn"); await collect(p); }
+  await click("#checkSeg [data-k=phone]");
+  for (const v of ["+234 803 123 4567", "+7 495 123 45 67", "+7 727 250 00 00", "7111", "123", "+7 701 555 0199"]) { await p.fill("#phIn", v); await click("#phBtn"); await collect(p); }
+  await go("help");
+  for (const b of await p.$$("#chips button")) { await b.click(); await collect(p); }
+  await p.fill("#chatIn", "маған банктен қоңырау шалды"); await click("#chatForm button");
+  await p.fill("#chatIn", "абвгд"); await click("#chatForm button");
+  await click("#helpSeg [data-k=claim]"); await click("#cBtn"); await collect(p);
+  await click("#helpSeg [data-k=nums]"); await collect(p);
+  await go("learn");
+  for (const aud of ["all", "old", "parent", "teen", "biz"]) {
+    await p.evaluate(() => { document.querySelector("#qStart").hidden = false; document.querySelector("#qArea").innerHTML = ""; });
+    await p.selectOption("#aud", aud); await click("#qGo");
+    for (let i = 0; i < 7; i++) { await collect(p); await click(`.answers button[data-k="${aud === "teen" ? 0 : 1}"]`); await collect(p); await click("#qNext"); }
+    await collect(p);
+  }
+  await go("family");
+  await click("#kidBtn"); await collect(p);
+  for (const c of samples.kid) { await p.fill("#kidIn", c.v); await click("#kidBtn"); await collect(p); }
+  await click("#famSeg [data-k=fam]"); await click("#simTx"); await collect(p); await click("#famOut [data-a=block]"); await collect(p);
+  await click("#simCall"); await collect(p); await click("#famOut [data-a=call]"); await collect(p);
+  await click("#simTx"); await click("#famOut [data-a=ok]"); await collect(p);
+  await click("#famSeg [data-k=foot]"); await click("#ftBtn"); await collect(p);
+}
+
+const seen = new Set();
+async function collect(p) {
+  const segs = await p.evaluate(() => {
+    const out = [];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n; while ((n = w.nextNode())) {
+      if (n.parentElement.closest("script,style,textarea,[data-no-tr]")) continue;
+      const t = n.nodeValue.trim(); if (/[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(t)) out.push(t);
+    }
+    for (const el of document.querySelectorAll("[placeholder]:not([data-no-tr]),[title]:not([data-no-tr]),[aria-label]:not([data-no-tr])"))
+      for (const a of ["placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && /[А-Яа-яӘәҒғҚқҢңӨөҰұҮүІі]/.test(v)) out.push(v.trim()); }
+    for (const el of document.querySelectorAll("textarea,input[type=text],input[type=tel]")) if (/[А-Яа-яӘәҒғҚқҢңӨөҰұҮүІі]/.test(el.value)) out.push("VALUE#" + el.id + "#" + el.value);
+    out.push("TITLE#" + document.title);
+    return out;
+  });
+  segs.forEach(s => seen.add(s));
+}
+
+async function run(l) {
+  seen.clear();
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 400, height: 860 } });
+  await ctx.addInitScript(l => { try { localStorage.setItem("qalqan:lang", JSON.stringify(l)); } catch (e) {} }, l);
+  const p = await ctx.newPage();
+  const errs = []; p.on("pageerror", e => errs.push(e.message));
+  await p.goto("file://" + path.join(root, "index.html")); await p.waitForTimeout(400);
+  await collect(p);
+  await driveAll(p);
+  await collect(p);
+  await b.close();
+  return { list: [...seen], errs };
+}
+const userInput = s => /^VALUE#(chatIn|rText|txIn|lnIn|kidIn)#(?!— )/.test(s) || s.startsWith("TITLE#");
+const kkLetters = /[ӘәҒғҚқҢңӨөҰұҮүҺһІі]/;
+
+(async () => {
+  if (lang === "kk") { console.log(JSON.stringify((await run("kk")).list, null, 1)); return; }
+  // "ru": Kazakh letters left in Russian mode (fails). "check": also lists text that is identical in both
+  // modes, to review by eye (much of it is legitimately the same: Russian quest messages, brand names).
+  const ru = await run("ru");
+  const left = ru.list.filter(s => kkLetters.test(s.replace(/^VALUE#[^#]*#/, "")) && !userInput(s));
+  const report = { errors: ru.errs, untranslated: left };
+  if (lang === "check") {
+    const kk = new Set((await run("kk")).list);
+    report.sameInBoth = ru.list.filter(s => kk.has(s) && !userInput(s) && /[Ѐ-ӿ]/.test(s));
+  }
+  console.log(JSON.stringify(report, null, 1));
+  process.exit(left.length || ru.errs.length ? 1 : 0);
+})();
