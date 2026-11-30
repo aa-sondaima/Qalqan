@@ -20,20 +20,24 @@ async function driveAll(p) {
   await p.fill("#lgCodeIn", "000000"); await collect(p);
   const code = await p.textContent("#lgCode");
   await p.fill("#lgCodeIn", code); await p.waitForTimeout(150); await collect(p);
+  // screen 0: onboarding
+  await click('#obRoles [data-role="child"]'); await click("#obNext1"); await collect(p);
+  await click("#obNext2"); await collect(p); await click("#obDone"); await collect(p);
   await go("profile"); await collect(p); await click("#pLogout"); await collect(p); await click("#pLogoutNo");
-  await go("home"); await click("#quickBtn"); await p.evaluate(() => { document.querySelector("#rText").closest("details").open = true; });
-  await p.fill("#rText", "Тест хабарлама +7 701 555 01 99 туралы"); await click("#rSend"); await click("#rSend");
-  await go("check");
-  for (const k of ["phone", "link", "text", "apps"]) {
+  await click("#pTestSound"); await click("#pBig"); await collect(p); await click("#pBig");
+  // home: SOS, sheets, tools
+  await go("home"); await click("#sosBtn"); await collect(p); await click("#sosCall"); await collect(p); await click("#mClose");
+  await click("#tileEgov"); await click("#cBtn"); await collect(p); await click("#mClose");
+  await go("radar"); await p.fill("#rText", "Тест хабарлама +7 701 555 01 99 туралы"); await click("#rSend"); await click("#rSend"); await collect(p);
+  await go("profile"); await collect(p);
+  await go("deepfake"); await p.setInputFiles("#dfIn", { name: "v.ogg", mimeType: "audio/ogg", buffer: Buffer.from("xx") }); await collect(p);
+  await go("audit"); await click("#apBtn"); await collect(p); await p.selectOption("#apType", "bank"); await click("#apBtn"); await collect(p);
+  await go("home");
+  for (const k of ["phone", "link"]) {
     await click(`#checkSeg [data-k=${k}]`);
-    for (const b of await p.$$(`[data-pane=${k}] [data-fill]`)) { await b.click(); await click(`#${k === "phone" ? "phBtn" : "lnBtn"}`); }
+    for (const b of await p.$$(`[data-pane=${k}] [data-fill]`)) { await b.click(); await click(`#${k === "phone" ? "phBtn" : "lnBtn"}`); await collect(p); }
   }
-  await click("#checkSeg [data-k=phone]"); await click("#phBtn");
-  await click("#checkSeg [data-k=link]"); await click("#lnBtn");
-  await click("#checkSeg [data-k=text]"); await click("#txBtn");
-  await click("#checkSeg [data-k=apps]"); await click("#apBtn");
-  await p.selectOption("#apType", "bank"); await click("#apBtn");
-  // run every rule-bearing sample through the visible text checker
+  // run every rule-bearing sample through the visible checkers
   const samples = require(path.join(root, "tests", "cases.json"));
   await click("#checkSeg [data-k=text]");
   for (const c of samples.text) { await p.fill("#txIn", c.v); await click("#txBtn"); await collect(p); }
@@ -41,26 +45,45 @@ async function driveAll(p) {
   for (const c of samples.url) { await p.fill("#lnIn", c.v); await click("#lnBtn"); await collect(p); }
   await click("#checkSeg [data-k=phone]");
   for (const v of ["+234 803 123 4567", "+7 495 123 45 67", "+7 727 250 00 00", "7111", "123", "+7 701 555 0199"]) { await p.fill("#phIn", v); await click("#phBtn"); await collect(p); }
+  await click("#checkSeg [data-k=shot]");
+  await p.setInputFiles("#shotIn", { name: "s.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+  await p.waitForTimeout(800); await collect(p);
+  // assistant
   await go("help");
   for (const b of await p.$$("#chips button")) { await b.click(); await collect(p); }
   await p.fill("#chatIn", "маған банктен қоңырау шалды"); await click("#chatForm button");
-  await p.fill("#chatIn", "абвгд"); await click("#chatForm button");
-  await click("#helpSeg [data-k=claim]"); await click("#cBtn"); await collect(p);
-  await click("#helpSeg [data-k=nums]"); await collect(p);
+  await p.fill("#chatIn", "абвгд"); await click("#chatForm button"); await collect(p);
+  // learn: audiences, quick test, quests
   await go("learn");
+  for (const a of ["parent", "teen", "biz", "old", "all"]) { await click(`#audSeg [data-a=${a}]`); await collect(p); }
   for (const aud of ["all", "old", "parent", "teen", "biz"]) {
     await p.evaluate(() => { document.querySelector("#qStart").hidden = false; document.querySelector("#qArea").innerHTML = ""; });
-    await p.selectOption("#aud", aud); await click("#qGo");
+    await p.evaluate(a => { document.querySelector("#aud").value = a; }, aud); await click("#qGo");
     for (let i = 0; i < 7; i++) { await collect(p); await click(`.answers button[data-k="${aud === "teen" ? 0 : 1}"]`); await collect(p); await click("#qNext"); }
     await collect(p);
   }
-  await go("family");
-  await click("#kidBtn"); await collect(p);
-  for (const c of samples.kid) { await p.fill("#kidIn", c.v); await click("#kidBtn"); await collect(p); }
-  await click("#famSeg [data-k=fam]"); await click("#simTx"); await collect(p); await click("#famOut [data-a=block]"); await collect(p);
+  for (const steps of [[1, 1, 1, 1], [3], [2, 2, 1], [2, 2, 2, 1], [2, 2, 2, 2]]) {
+    await go("learn"); await go("quest-call"); await collect(p);
+    for (const k of steps) { await click(`#qcArea .answers button:nth-child(${k})`); await collect(p); }
+  }
+  await go("quest-olx"); await collect(p); await click('#qoArea [data-s="logo"]'); await collect(p);
+  for (const id of ["url", "cvv", "timer"]) { await click(`#qoArea [data-s="${id}"]`); await collect(p); }
+  for (const steps of [[1], [2], [3], [4, 1], [4, 2]]) {
+    await go("learn"); await go("quest-tg"); await collect(p);
+    for (const k of steps) { await click(`#qtArea .answers button:nth-child(${k})`); await collect(p); }
+  }
+  await go("learn"); await collect(p);
+  // family
+  await go("family"); await click("#addRel"); await p.waitForTimeout(200); await collect(p); await click("#mClose");
+  await click("#simTx"); await collect(p); await click("#famOut [data-a=block]"); await collect(p);
   await click("#simCall"); await collect(p); await click("#famOut [data-a=call]"); await collect(p);
   await click("#simTx"); await click("#famOut [data-a=ok]"); await collect(p);
-  await click("#famSeg [data-k=foot]"); await click("#ftBtn"); await collect(p);
+  await click("#famSeg [data-k=kids]"); await collect(p);
+  await click("#kidBtn"); await collect(p);
+  for (const c of samples.kid) { await p.fill("#kidIn", c.v); await click("#kidBtn"); await collect(p); }
+  await click('[data-modal="advice"]'); await collect(p); await click("#mClose");
+  await go("profile"); await click("#ftBtn"); await collect(p);
+  await p.evaluate(() => showPairRequest("abc123")); await collect(p); await click("#pairYes"); await collect(p);
 }
 
 const seen = new Set();

@@ -28,7 +28,7 @@ const mock = (opts) => {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 } });
-  await ctx.addInitScript(() => localStorage.setItem("qalqan:session", JSON.stringify({ kind: "phone", value: "77015550199", name: "", since: Date.now() })));
+  await ctx.addInitScript(() => { localStorage.setItem("qalqan:session", JSON.stringify({ kind: "phone", value: "77015550199", name: "", since: Date.now() })); localStorage.setItem("qalqan:onboarded", "true"); });
   const p = await ctx.newPage();
   const errs = []; p.on("pageerror", e => errs.push(e.message));
   let fails = 0; const ok = (name, pass, info) => { if (!pass) fails++; console.log(`${pass ? "ok  " : "FAIL"} ${name}${info !== undefined ? " (" + info + ")" : ""}`); };
@@ -38,7 +38,7 @@ const mock = (opts) => {
   await p.goto("file://" + path.join(root, "index.html")); await p.waitForTimeout(600);
   ok("shared mode shown", (await p.textContent("#radarMode")).includes("Ортақ"), await p.textContent("#radarMode"));
   ok("empty shared radar shows empty state, not local examples", (await p.textContent("#feed")).includes("әзірге хабарлама жоқ"));
-  await p.evaluate(() => { document.querySelector("#rText").closest("details").open = true; });
+  await p.evaluate(() => { location.hash = "radar"; }); await p.waitForTimeout(100);
   await p.fill("#rText", "Қоңырау шалды +7 702 111 22 33, картаға 4400 4301 2345 6789 аударуды сұрады");
   await p.fill("#rCity", "Алматы");
   await p.click("#rSend"); await p.waitForTimeout(300);
@@ -47,7 +47,7 @@ const mock = (opts) => {
   ok("card number masked before sending", !JSON.stringify(writes).includes("2345") && JSON.stringify(writes).includes("4400 **** **** 6789"));
   ok("new report shows as pending", (await p.textContent("#feed")).includes("тексерілуде"));
   ok("non-moderator sees no confirm button", (await p.$$("#feed [data-mod]")).length === 0);
-  await p.evaluate(() => { location.hash = "check"; }); await p.fill("#phIn", "+7 702 111 22 33"); await p.click("#phBtn");
+  await p.evaluate(() => { location.hash = "home"; }); await p.click('#checkSeg [data-k="phone"]'); await p.fill("#phIn", "+7 702 111 22 33"); await p.click("#phBtn");
   ok("unconfirmed number is only flagged on the reporter's own device", (await p.textContent("#phOut")).includes("базасында"));
 
   // viewer B (moderator) in a fresh page that shares the same mock store
@@ -55,13 +55,13 @@ const mock = (opts) => {
   const p2 = await ctx.newPage(); p2.on("pageerror", e => errs.push(e.message));
   await p2.addInitScript(([st, m]) => { window.__mockStore = new Map(st); }, [store, null]);
   await p2.addInitScript(mock, { uid: "modB", admin: true, rejectOthers: true });
-  await p2.goto("file://" + path.join(root, "index.html")); await p2.waitForTimeout(600);
+  await p2.goto("file://" + path.join(root, "index.html") + "#radar"); await p2.waitForTimeout(600);
   ok("moderator sees confirm button", (await p2.$$('#feed [data-mod="ok"]')).length === 1);
   await p2.click('#feed [data-mod="ok"]'); await p2.waitForTimeout(300);
   const w2 = await p2.evaluate(() => window.__writes || []);
   ok("confirmation written to verified/, not to the reporter's document", w2.length === 1 && w2[0][0] === "verified/userA__" + JSON.parse(JSON.stringify(writes[0][1])).items[0].id, w2.map(w => w[0]).join(","));
   ok("confirmed report shows as confirmed", (await p2.textContent("#feed")).includes("расталды"));
-  await p2.evaluate(() => { location.hash = "check"; }); await p2.fill("#phIn", "8 702 111 22 33"); await p2.click("#phBtn");
+  await p2.evaluate(() => { location.hash = "home"; }); await p2.click('#checkSeg [data-k="phone"]'); await p2.fill("#phIn", "8 702 111 22 33"); await p2.click("#phBtn");
   ok("confirmed number flagged for other users", (await p2.textContent("#phOut")).includes("қолданушылар хабарлаған"));
 
   // no claude, no firebase: local mode with examples

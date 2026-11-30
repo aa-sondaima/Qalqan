@@ -46,8 +46,17 @@ const root = path.join(__dirname, "..");
   await p.click("#lgBack"); await p.fill("#lgPhone", "+77015550199"); await p.click("#lgSend");
   const code2 = (await p.textContent("#lgCode")).trim();
   await p.fill("#lgCodeIn", code2); await p.waitForTimeout(200);
-  ok("right code opens the app", (await vis("#s-home")) && !(await vis("#s-login")));
-  ok("navigation visible after sign-in", await vis("nav.tabs"));
+  // first sign-in on this device: screen 0 onboarding (3 steps) before the app
+  ok("right code opens onboarding first", (await vis("#s-onboard")) && !(await vis("#s-login")) && !(await vis("#s-home")));
+  ok("navigation and SOS hidden during onboarding", !(await vis("nav.tabs")) && !(await vis("#sosBtn")));
+  await p.click('#obRoles [data-role="parents"]'); await p.click("#obNext1");
+  ok("step 2 shows the 3 protection switches", (await vis("#ob2")) && (await p.$$("#ob2 .switch input")).length === 3);
+  await p.click('label.switch:has(#obP3)'); await p.click("#obNext2");
+  ok("step 3 says protection is on", (await vis("#ob3")) && (await p.textContent("#obSummary")).startsWith("2 / 3"), await p.textContent("#obSummary"));
+  await p.click("#obDone"); await p.waitForTimeout(150);
+  ok("onboarding done opens the app", (await vis("#s-home")) && !(await vis("#s-onboard")));
+  ok("navigation and SOS visible after sign-in", (await vis("nav.tabs")) && (await vis("#sosBtn")));
+  ok("role choice shows a hint on the home screen", (await vis("#roleHint")) && (await p.textContent("#roleHint")).includes("QR"));
 
   // 4. expired code
   // (covered by AUTH.verify: a code older than 5 minutes returns "expired")
@@ -56,13 +65,14 @@ const root = path.join(__dirname, "..");
 
   // 5. stays signed in after reload; profile works
   await p.reload(); await p.waitForTimeout(300);
-  ok("still signed in after reload", await vis("#s-home"));
-  await p.click("#profBtn"); await p.waitForTimeout(150);
-  ok("profile opens from the header", await vis("#s-profile"));
+  ok("still signed in after reload, no second onboarding", await vis("#s-home"));
+  await p.click('nav.tabs a[data-tab="profile"]'); await p.waitForTimeout(150);
+  ok("profile opens from the 5th tab", await vis("#s-profile"));
   ok("contact shown masked", (await p.textContent("#pContact")).includes("+7 701 ••• •• 99"), await p.textContent("#pContact"));
   await p.fill("#pName", "Әлия"); await p.click("#pSave"); await p.waitForTimeout(100);
   ok("name saved", (await p.textContent("#pTitle")) === "Әлия" && (await p.textContent("#pAva")) === "Ә");
-  ok("stats shown", (await p.$$("#pStats .pstat")).length === 5);
+  ok("stats shown", (await p.$$("#pStats .pstat")).length === 6);
+  ok("verification and badge shown", (await p.textContent("#pVerify")).includes("Телефон") && (await p.textContent("#pBadge")).includes("Кибер-сақшы"));
 
   // 6. sign out with in-page confirmation, sign back in, name remembered
   await p.click("#pLogout"); ok("sign-out asks first", await vis("#pConfirm"));
